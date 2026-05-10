@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../server/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  GUEST
+  STUDENT
+  MAINTAINER
+  ADMIN
+}
+
+enum EventStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum EventType {
+  SOLO
+  TEAM
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  WAITLISTED
+}
+
+model User {
+  id               String         @id @default(cuid())
+  name             String
+  email            String         @unique
+  passwordHash     String
+  role             Role           @default(STUDENT)
+  emailVerified    Boolean        @default(false)
+  verifyToken      String?
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  registrations    Registration[]
+  refreshTokens    RefreshToken[]
+
+  @@index([email])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Sport {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  slug         String   @unique
+  description  String
+  imageUrl     String
+  rules        Json
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  events       Event[]
+}
+
+model Event {
+  id                   String             @id @default(cuid())
+  sportId              String
+  sport                Sport              @relation(fields: [sportId], references: [id])
+  title                String
+  description          String
+  venue                String
+  startDate            DateTime
+  endDate              DateTime
+  registrationDeadline DateTime
+  maxParticipants      Int?
+  eventType                EventType          @default(SOLO)
+  minPlayersPerTeam        Int?
+  maxPlayersPerTeam        Int?
+  status                   EventStatus        @default(UPCOMING)
+  cancellationRequested    Boolean            @default(false)
+  resultsNotes             String?
+  resultImageUrl           String?
+  createdBy                String
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  registrations        Registration[]
+
+  @@index([sportId])
+  @@index([status])
+}
+
+model Registration {
+  id             String             @id @default(cuid())
+  eventId        String
+  event          Event              @relation(fields: [eventId], references: [id])
+  userId         String
+  user           User               @relation(fields: [userId], references: [id])
+  status         RegistrationStatus @default(PENDING)
+  teamName       String?
+  collegeName    String?
+  contactPhone   String?
+  contactEmail   String?
+  players        Json?              // [{ name: string, email?: string }]
+  notes          String?
+  registeredAt   DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+}
+
+model EmailLog {
+  id       String   @id @default(cuid())
+  userId   String
+  eventId  String?
+  type     String
+  sentAt   DateTime @default(now())
+  status   String
+  errorMsg String?
+}
