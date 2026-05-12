@@ -8,12 +8,12 @@ A full-stack college sports event management system. Students browse and registe
 
 | Role | Can Do |
 |------|--------|
-| **Admin** | Full control: users, events, sports, cancellations |
-| **Maintainer** | Create/edit events, post results, request cancellations |
-| **Student** | Browse events, sign up, view registrations |
+| **Admin** | Full control: users, events, sports, approve/reject cancellations |
+| **Maintainer** | Create/edit events, post results, add sports, request cancellations |
+| **Student** | Browse events, sign up, view own registrations |
 | **Guest** | Browse events and rules — no signup |
 
-**Tech stack:** React 18 + Vite (frontend) · Express + TypeScript (backend) · PostgreSQL + Prisma (database) · Nodemailer (email)
+**Tech stack:** React 18 + Vite · Express + TypeScript · PostgreSQL + Prisma · Nodemailer (Gmail SMTP)
 
 ---
 
@@ -21,45 +21,43 @@ A full-stack college sports event management system. Students browse and registe
 
 ### 1. Node.js (v18 or higher)
 
-Download from: https://nodejs.org/en/download  
-Choose the **LTS** version. Run the installer, keep all defaults.
+Download: https://nodejs.org/en/download — choose **LTS**, keep all defaults.
 
-Verify installation:
+Verify:
 ```bash
-node --version   # should print v18.x.x or higher
-npm --version    # should print 9.x.x or higher
+node --version   # v18.x.x or higher
+npm --version    # 9.x.x or higher
 ```
 
 ### 2. PostgreSQL (v15 or higher)
 
-Download from: https://www.postgresql.org/download/windows/  
+Download: https://www.postgresql.org/download/windows/
+
 During installation:
-- Set a password for the `postgres` superuser — **remember this password**
-- Keep default port: `5432`
+- Set a password for the `postgres` superuser — **write it down**
+- Keep default port `5432`
 - Keep default locale
 
 Verify:
 ```bash
-# Open Command Prompt or PowerShell and run:
-psql --version   # should print psql (PostgreSQL) 15.x or higher
+psql --version   # psql (PostgreSQL) 15.x or higher
 ```
 
-> **Tip:** pgAdmin is installed alongside PostgreSQL and gives you a visual interface if you prefer.
+> pgAdmin is installed alongside PostgreSQL — useful for visual DB management.
 
-### 3. Git (optional, for cloning)
+### 3. Git (optional)
 
-Download from: https://git-scm.com/downloads — keep all defaults.
+Download: https://git-scm.com/downloads — keep all defaults.
 
 ---
 
 ## Step 1 — Get the Project
 
-**Option A — Extract the zip:**
-1. Copy `sports-management.zip` to a folder of your choice (e.g., `C:\Projects\`)
-2. Right-click → Extract All
-3. You should now have a `sports-management/` folder
+**From zip:**
+1. Extract `sports-management.zip` to a folder (e.g. `C:\Projects\`)
+2. You now have a `sports-management/` folder
 
-**Option B — Git clone (if repo is hosted):**
+**From git:**
 ```bash
 git clone <repository-url>
 cd sports-management
@@ -69,52 +67,54 @@ cd sports-management
 
 ## Step 2 — Create the Database
 
-Open **pgAdmin** (installed with PostgreSQL) or use the command line:
+### Using pgAdmin:
+1. Open pgAdmin → enter your PostgreSQL password
+2. Expand Servers → PostgreSQL → right-click **Databases** → **Create** → **Database**
+3. Name: `sports_mgmt` → Save
 
 ### Using Command Prompt:
 ```bash
-# Open Command Prompt and run:
 psql -U postgres
+# enter your PostgreSQL password when prompted
 ```
-Enter your PostgreSQL password when prompted. Then inside the psql shell:
+Inside psql:
 ```sql
 CREATE DATABASE sports_mgmt;
 \q
 ```
 
-### Using pgAdmin:
-1. Open pgAdmin → Login with your PostgreSQL password
-2. Expand Servers → PostgreSQL → Right-click **Databases** → **Create** → **Database...**
-3. Name: `sports_mgmt` → Save
+If `psql` is not found, use the full path:
+```bash
+"C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres
+```
+(replace `17` with your installed version)
 
 ---
 
 ## Step 3 — Set Up the Environment File
 
-Navigate to the `server/` folder inside the project. You will find a file called `.env.example`.
-
-**Copy it and rename the copy to `.env`:**
+The `.env.example` file is at the **project root** (not inside server/).
 
 ```bash
-# In Command Prompt, from inside the sports-management folder:
-copy server\.env.example server\.env
+# From the sports-management root folder:
+copy .env.example server\.env
 ```
 
-Now open `server/.env` in any text editor (Notepad, VS Code, etc.) and fill in your values:
+Open `server\.env` in any text editor and fill in your values:
 
 ```env
 PORT=5000
 NODE_ENV=development
 
-# Replace with your actual PostgreSQL password
+# Your PostgreSQL password goes here
 DATABASE_URL=postgresql://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/sports_mgmt
 
-# Generate two random secrets — run this in Command Prompt:
-# node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-ACCESS_TOKEN_SECRET=paste_a_long_random_string_here_at_least_32_chars
-REFRESH_TOKEN_SECRET=paste_a_different_long_random_string_here
+# Generate with: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+# Run that command twice — use one output for each secret
+ACCESS_TOKEN_SECRET=paste_long_random_string_here
+REFRESH_TOKEN_SECRET=paste_different_long_random_string_here
 
-# Gmail SMTP — see Step 4 for how to get these
+# Gmail SMTP — see Step 4
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_SECURE=false
@@ -125,107 +125,94 @@ EMAIL_FROM="Sports Management <your.gmail@gmail.com>"
 CLIENT_URL=http://localhost:5173
 ```
 
-### Generate secret keys quickly:
-Open Command Prompt and run this **twice** (once for ACCESS, once for REFRESH):
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
-Copy each output and paste into the respective field in `.env`.
-
 ---
 
 ## Step 4 — Gmail App Password (for emails)
 
-The system sends emails for: account verification, password reset, event registration confirmations.
+The app sends emails for: account verification, password reset, event registration confirmations.
 
-1. Go to your Google Account: https://myaccount.google.com
-2. Click **Security** in the left sidebar
-3. Scroll to **"How you sign in to Google"** → click **2-Step Verification** → enable it
-4. Go back to Security → scroll down → click **App passwords**
-5. In the dropdown, select **Mail** and your device → click **Generate**
-6. Google shows a **16-character password** (e.g., `abcd efgh ijkl mnop`)
-7. Copy it into `server/.env`:
+1. Go to https://myaccount.google.com → **Security**
+2. Enable **2-Step Verification** (required)
+3. Go back to Security → **App passwords**
+4. Select **Mail** → **Generate**
+5. Copy the 16-character password (e.g. `abcd efgh ijkl mnop`)
+6. Paste into `server/.env`:
    ```
    SMTP_USER=your.gmail@gmail.com
    SMTP_PASS=abcd efgh ijkl mnop
-   EMAIL_FROM="Sports Management <your.gmail@gmail.com>"
    ```
 
-> **If App Passwords option is not visible:** Make sure 2-Step Verification is fully enabled first.
+> App Passwords option only appears after 2-Step Verification is enabled.
 
 ---
 
 ## Step 5 — Install Dependencies
 
-Open Command Prompt, navigate to the project root:
+From the **project root**:
 
 ```bash
-cd path\to\sports-management
+# Install root dependencies (concurrently, prisma)
+npm install
 
-# Install all dependencies (root + server + client)
+# Install server + client dependencies
 npm run install:all
 ```
 
-This installs packages for the backend (Express, Prisma, etc.) and frontend (React, Tailwind, etc.). Takes 1–3 minutes.
+Takes 1–3 minutes total.
 
 ---
 
-## Step 6 — Set Up the Database Schema
+## Step 6 — Run Migrations
 
 ```bash
-# From the server folder:
 cd server
 
-# Run database migrations (creates all tables)
+# Apply all database migrations (creates tables)
 npx prisma migrate deploy
 
 # Generate Prisma client
 npx prisma generate
 ```
 
-> **Note:** If `migrate deploy` fails, try `npx prisma migrate dev` instead — this is the development version that also creates the migration history.
+> If `migrate deploy` fails with auth error — your `DATABASE_URL` password is wrong. Fix it in `server/.env` and retry.
 
 ---
 
 ## Step 7 — Seed Sample Data
 
-This creates 3 sports (Cricket, Kabaddi, Kho-Kho), sample events with dummy teams/players, and an admin account.
-
 ```bash
-# From the server folder (you should still be there):
+# Still in server/ folder:
 npm run seed
 ```
 
 Expected output:
 ```
-Seeding...
-Created sports: Cricket, Kabaddi, Kho-Kho
-Created admin user
-Created 5 events
-Created registrations with teams
-Done!
+Seed complete.
 ```
+
+This creates:
+- 3 sports: Cricket, Kabaddi, Kho-Kho
+- 5 sample events (1 completed, 1 ongoing with teams, 2 upcoming, 1 cancelled)
+- Dummy teams with players for the ongoing events
+- Admin account: `admin@sports.local` / `Admin@123`
 
 ---
 
 ## Step 8 — Start the Application
 
-Go back to the project root and start both servers with a single command:
-
 ```bash
-# From the sports-management root folder:
+# From the project root:
 cd ..
 npm run dev
 ```
 
-You will see output from both the backend and frontend servers. Wait until you see:
-
+Wait for both servers to be ready:
 ```
 [server] Server running on port 5000
 [client] Local: http://localhost:5173/
 ```
 
-Open your browser and go to: **http://localhost:5173**
+Open: **http://localhost:5173**
 
 ---
 
@@ -235,12 +222,107 @@ Open your browser and go to: **http://localhost:5173**
 |------|-------|----------|
 | Admin | `admin@sports.local` | `Admin@123` |
 
-> Students need to **register** through the signup form. Their accounts require email verification before login. If you want to skip verification for testing, manually set `emailVerified = true` in the database.
+Students must register via the signup form. Email verification is required before login.
 
-### Skip email verification for testing (pgAdmin or psql):
+### Skip email verification for testing:
+Run in pgAdmin Query Tool or psql:
 ```sql
-UPDATE "User" SET "emailVerified" = true WHERE email = 'student@test.com';
+UPDATE "User" SET "emailVerified" = true WHERE email = 'student@example.com';
 ```
+
+---
+
+## Step 9 — Verify Everything Works
+
+The app is running when you see:
+```
+[0] Server running on port 5000
+[1] Local: http://localhost:5173/
+```
+
+Login with:
+- Email: `admin@sports.local`
+- Password: `Admin@123`
+
+---
+
+## Daily Development — Quick Start
+
+**Every time you open the project:**
+
+### 1. Start PostgreSQL Service
+Windows 10/11:
+```powershell
+# Right-click PowerShell → "Run as Administrator", then:
+net start postgresql-x64-15
+```
+(Replace `15` with your PostgreSQL version if different)
+
+Or use Services:
+- Press `Win+R` → type `services.msc` → find `postgresql-x64-15` → right-click → **Start**
+
+### 2. Run the App
+```bash
+npm run dev
+```
+
+Wait for:
+```
+[0] Server running on port 5000
+[1] Local: http://localhost:5173/
+```
+
+Open: **http://localhost:5173**
+
+**That's it.** You're done. No migrations or seeding needed after the first setup.
+
+---
+
+## Quick Start (Fresh Install Summary)
+
+**One-time setup (do once):**
+1. Install Node.js v18+ and PostgreSQL v15+
+2. Extract/clone the project
+3. Create database `sports_mgmt` in PostgreSQL
+4. Copy `.env.example` → `server\.env` and fill in DATABASE_URL with your password
+5. Run:
+   ```bash
+   npm install
+   npm run install:all
+   cd server
+   npx prisma migrate deploy
+   npx prisma generate
+   npm run seed
+   cd ..
+   ```
+
+**Every day after that:**
+1. Start PostgreSQL service: `net start postgresql-x64-15`
+2. Run: `npm run dev`
+3. Open: http://localhost:5173
+
+---
+
+## Available Scripts
+
+From the **project root**:
+
+| Command | What it does |
+|---------|-------------|
+| `npm run dev` | Start frontend (5173) + backend (5000) |
+| `npm run build` | Build both for production |
+| `npm install` | Install root dependencies |
+| `npm run install:all` | Install server + client dependencies |
+
+From the **`server/`** folder:
+
+| Command | What it does |
+|---------|-------------|
+| `npx prisma migrate deploy` | Apply existing migrations (one-time) |
+| `npx prisma migrate dev` | Create + apply new migration (dev only) |
+| `npx prisma generate` | Regenerate Prisma client (one-time) |
+| `npx prisma studio` | Visual DB browser at http://localhost:5555 |
+| `npm run seed` | Re-seed database with sample data (one-time) |
 
 ---
 
@@ -252,51 +334,30 @@ sports-management/
 │   ├── src/
 │   │   ├── pages/       All pages (Home, Events, Dashboards, Auth)
 │   │   ├── components/  Reusable UI components
-│   │   ├── context/     Auth + Toast context providers
+│   │   ├── context/     Auth + Toast providers
 │   │   └── services/    Axios API client
-│   └── public/sports/   Sport images (cricket.jpg, kabaddi.jpg, kho-kho.jpg)
+│   └── public/sports/   Sport images
 ├── server/              Express backend (TypeScript)
 │   ├── src/
 │   │   ├── controllers/ Request handlers
 │   │   ├── routes/      API route definitions
-│   │   ├── middleware/  Auth + RBAC + error handling
-│   │   ├── services/    Email + JWT token services
+│   │   ├── middleware/  Auth, RBAC, error handling
+│   │   ├── services/    Email + JWT services
 │   │   └── schemas/     Zod validation schemas
-│   └── .env             Your local environment config (not in zip)
+│   └── .env             Your local config (create from .env.example)
 ├── prisma/
-│   ├── schema.prisma    Database model definitions
+│   ├── schema.prisma    Database models
 │   ├── seed.ts          Sample data seeder
-│   └── migrations/      Auto-generated migration history
+│   └── migrations/      Migration history
 ├── docs/
 │   └── SETUP.md         This file
-└── package.json         Root scripts (dev, build, install:all)
+├── .env.example         Environment template (fill in and copy to server/.env)
+└── package.json         Root scripts
 ```
 
 ---
 
-## Available Scripts
-
-Run these from the **project root** (`sports-management/`):
-
-| Command | What it does |
-|---------|-------------|
-| `npm run dev` | Start both frontend (5173) and backend (5000) |
-| `npm run build` | Build both for production |
-| `npm run install:all` | Install all dependencies |
-| `npm run seed` | Re-seed the database with sample data |
-
-Run these from the **`server/`** folder:
-
-| Command | What it does |
-|---------|-------------|
-| `npx prisma migrate dev` | Create + apply a new migration |
-| `npx prisma migrate deploy` | Apply existing migrations (no new ones) |
-| `npx prisma generate` | Regenerate Prisma client after schema changes |
-| `npx prisma studio` | Open visual DB browser at http://localhost:5555 |
-
----
-
-## API Endpoints Reference
+## API Endpoints
 
 | Method | Path | Access | Description |
 |--------|------|--------|-------------|
@@ -304,19 +365,23 @@ Run these from the **`server/`** folder:
 | POST | `/api/auth/login` | Public | Login |
 | POST | `/api/auth/logout` | Auth | Logout |
 | POST | `/api/auth/refresh` | Cookie | Refresh access token |
-| GET | `/api/auth/verify-email/:token` | Public | Verify email |
-| POST | `/api/auth/forgot-password` | Public | Send reset email |
-| POST | `/api/auth/reset-password` | Public | Reset password |
+| GET | `/api/auth/verify-email/:token` | Public | Verify email address |
+| POST | `/api/auth/forgot-password` | Public | Send password reset email |
+| POST | `/api/auth/reset-password` | Public | Reset password with token |
 | GET | `/api/sports` | Public | List all sports |
+| GET | `/api/sports/:slug` | Public | Sport detail + rules |
 | POST | `/api/sports` | Admin/Maintainer | Create sport |
-| GET | `/api/events` | Public | List events (filter by status/sport) |
+| PUT | `/api/sports/:id` | Admin/Maintainer | Update sport |
+| GET | `/api/events` | Public | List events (filter: status, sportId) |
+| GET | `/api/events/:id` | Public | Event detail |
 | POST | `/api/events` | Admin/Maintainer | Create event |
 | PUT | `/api/events/:id` | Admin/Maintainer | Update event |
+| PATCH | `/api/events/:id/results` | Admin/Maintainer | Post results |
 | DELETE | `/api/events/:id` | Admin | Cancel event |
 | GET | `/api/events/:id/participants` | Public | Who's playing (ONGOING only) |
 | PATCH | `/api/events/:id/request-cancel` | Maintainer | Request cancellation |
-| PATCH | `/api/events/:id/withdraw-cancel` | Maintainer | Withdraw request |
-| PATCH | `/api/events/:id/reject-cancel` | Admin | Reject maintainer request |
+| PATCH | `/api/events/:id/withdraw-cancel` | Maintainer | Withdraw cancellation request |
+| PATCH | `/api/events/:id/reject-cancel` | Admin | Reject cancellation request |
 | POST | `/api/registrations/events/:id` | Student | Register for event |
 | DELETE | `/api/registrations/events/:id` | Student | Cancel registration |
 | GET | `/api/registrations/my` | Student | My registrations |
@@ -328,37 +393,53 @@ Run these from the **`server/`** folder:
 
 ## Troubleshooting
 
-### `ECONNREFUSED` or database connection error
-- PostgreSQL is not running. Open **Services** (Win+R → `services.msc`) → find **postgresql** → Start.
-- Wrong password in `DATABASE_URL`. Double-check the password you set during PostgreSQL installation.
+### P1000 — Authentication failed
+PostgreSQL password is wrong. Fix `DATABASE_URL` in `server/.env` — replace `YOUR_POSTGRES_PASSWORD` with the password set during PostgreSQL installation.
 
-### `npm run dev` port already in use
-- Something else is using port 5000 or 5173.
-- Find and kill it: open Command Prompt and run `netstat -ano | findstr :5000` then `taskkill /PID <pid> /F`
+To find/reset the PostgreSQL password:
+```bash
+# Open pgAdmin and try connecting, or reset via cmd (as Administrator):
+"C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres
+# Inside psql:
+ALTER USER postgres PASSWORD 'newpassword';
+```
 
-### Email not sending / SMTP error
-- Gmail App Password not set up correctly. Re-read Step 4.
-- `SMTP_PASS` must be the 16-char app password (spaces are OK, Gmail ignores them).
-- Check spam folder — first emails often land there.
+### PostgreSQL service not running
+Win+R → `services.msc` → find the postgresql service → right-click → Start.
+Or find the exact service name:
+```powershell
+Get-Service | Where-Object {$_.DisplayName -like '*postgres*'}
+```
+
+### Seed fails with `Cannot find module`
+```bash
+cd server
+npx prisma generate
+npm run seed
+```
+
+### Port already in use
+```bash
+netstat -ano | findstr :5000
+taskkill /PID <pid> /F
+```
+
+### Page refresh logs the user out
+Server is not running. Start it with `npm run dev` from project root, then refresh the page.
+
+### `npx prisma migrate dev` asks for a migration name
+Type any name (e.g. `update`) and press Enter.
+
+### "Please verify your email" on login
+Check inbox and spam for the verification link. Or manually verify:
+```sql
+UPDATE "User" SET "emailVerified" = true WHERE email = 'youremail@example.com';
+```
+Run in pgAdmin Query Tool or `psql -U postgres -d sports_mgmt`.
 
 ### `Unknown field` Prisma error after pulling new code
 ```bash
 cd server
 npx prisma generate
 ```
-Restart the server.
-
-### Page refresh logs the user out
-This is expected if the server is not running. The app restores session via the refresh token cookie — if the server is down, restore fails and the user appears logged out. Start the server and refresh.
-
-### `npx prisma migrate dev` asks for a migration name
-Type any name (e.g., `init`) and press Enter.
-
-### Student registered but can't log in ("Please verify your email")
-Either:
-- Check email inbox (including spam) for the verification link, OR
-- Run this SQL to manually verify:
-  ```sql
-  UPDATE "User" SET "emailVerified" = true WHERE email = 'youremail@example.com';
-  ```
-  Run via pgAdmin Query Tool or `psql -U postgres -d sports_mgmt`.
+Then restart the server.
